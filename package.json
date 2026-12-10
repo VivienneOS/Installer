@@ -9,7 +9,8 @@
   "scripts": {
     "check": "tsc --noEmit",
     "check-config": "node src/run-install.ts --check-config",
-    "dev:commit": "git add -A && git commit -m \"routine commit\""
+    "dev:commit": "git add -A && git commit -m \"routine commit\"",
+    "dev:compush": "npm run dev:commit && git push"
   },
   "dependencies": {
     "execa": "^10.2.1"
