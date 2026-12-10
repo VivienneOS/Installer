@@ -26,6 +26,9 @@ const DOSFS: Pkg = {
   deb: 'dosfstools', fedora: 'dosfstools', arch: 'dosfstools',
   suse: 'dosfstools',
 };
+const GPGV: Pkg = {
+  deb: 'gpgv', fedora: 'gnupg2', arch: 'gnupg', suse: 'gpg2',
+};
 const COREUTILS: Pkg = {
   deb: 'coreutils', fedora: 'coreutils', arch: 'coreutils',
   suse: 'coreutils',
@@ -49,6 +52,7 @@ const TOOLS: [string, Pkg][] = [
   ['fsck.vfat', DOSFS],
   ['chroot', COREUTILS],
   ['sync', COREUTILS],
+  ['gpgv', GPGV],
 ];
 
 const PATH_DIRS = ['/usr/local/sbin', '/usr/local/bin', '/usr/sbin',

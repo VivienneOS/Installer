@@ -1,7 +1,7 @@
 #!/bin/bash
 # VivienneOS installer, without cloning the repository.
 #
-#   curl -fsSL https://raw.githubusercontent.com/seanpmaxwell/VivienneOS-Installer/main/install.sh | bash -s -- /dev/sdX
+#   curl -fsSL https://raw.githubusercontent.com/VivienneOS/Installer/main/install.sh | bash -s -- /dev/sdX
 #
 # Downloads the installer over HTTPS into a hidden temporary folder, runs it
 # with the arguments given after "--" (as root, through sudo), then deletes
@@ -16,7 +16,7 @@
 # main(), which runs only once bash has read the whole script.
 set -euo pipefail
 
-REPO="${VIVIENNEOS_REPO:-seanpmaxwell/VivienneOS-Installer}"   # GitHub owner/name
+REPO="${VIVIENNEOS_REPO:-VivienneOS/Installer}"   # GitHub owner/name
 BRANCH="${VIVIENNEOS_BRANCH:-main}"
 TARBALL="https://github.com/$REPO/archive/refs/heads/$BRANCH.tar.gz"
 NODE_MIN=24

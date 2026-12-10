@@ -17,6 +17,7 @@ fail() { REPORTED=1; echo -e "\n❌ $*"; exit 1; }
 # failing), say so: the boot image hasn't been checked yet.
 on_exit() {
     local rc=$?
+    restore_medium_ro
     if [ "$rc" -ne 0 ] && [ -z "$REPORTED" ]; then
         echo -e "\n❌ routine-update stopped unexpectedly (code $rc). The update is incomplete and the boot image wasn't checked."
         echo "   DON'T REBOOT until you've run: sudo check-boot-image"
@@ -41,6 +42,20 @@ if [ -z "$ROUTINE_UPDATE_INHIBITED" ] && command -v systemd-inhibit > /dev/null;
     export ROUTINE_UPDATE_INHIBITED=1
     exec systemd-inhibit --what=sleep:idle:handle-lid-switch --who=routine-update --why="Updating the system" "$0" "$@"
 fi
+
+# The stick's LIVE partition is mounted read-only at boot; this script makes it
+# writable only to change boot files. Make it read-only again however the script
+# exits, so pulling out the stick afterwards can't damage it.
+MEDIUM=/run/live/medium
+MEDIUM_WAS_RO=""
+findmnt -no OPTIONS "$MEDIUM" 2>/dev/null | tr , '\n' | grep -qx ro && MEDIUM_WAS_RO=1
+restore_medium_ro() {
+    [ -n "$MEDIUM_WAS_RO" ] || return 0
+    findmnt -no OPTIONS "$MEDIUM" | tr , '\n' | grep -qx rw || return 0
+    sync
+    mount -o remount,ro "$MEDIUM" 2>/dev/null \
+        || echo "⚠️  Couldn't make $MEDIUM read-only again; it stays writable until you reboot."
+}
 trap on_exit EXIT
 
 grep -qw persistence-read-only /proc/cmdline && fail "Private session: updates would be lost. Reboot into the main VivienneOS boot entry."

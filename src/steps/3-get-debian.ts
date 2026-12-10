@@ -5,9 +5,10 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { ReadableStream as WebStream } from 'node:stream/web';
 
+import { INSTALLER_DIR } from '../config.ts';
 import type { Config } from '../config.ts';
 import { mount, removeTree, unmountLeftovers } from '../lib/chroot.ts';
-import { InstallError, info, run } from '../lib/run.ts';
+import { InstallError, info, read, run } from '../lib/run.ts';
 
 
 // ========================================================================= //
@@ -30,10 +31,14 @@ export async function getDebian(c: Config, workdir: string, iso?: string)
 // ========================================================================= //
 
 /**
- * Debian's SHA256SUMS: file name → hash.
+ * Debian's CD signing key (DF9B 9C49 EAA9 2984 3258 9D76 DA87 E80D 6294 BE9B,
+ * "Debian CD signing key <debian-cd@lists.debian.org>", listed on
+ * https://www.debian.org/CD/verify), which signs SHA256SUMS for releases.
  */
-async function fetchSums(folder: string): Promise<Map<string, string>> {
-  const url = new URL('SHA256SUMS', folder).href;
+const DEBIAN_CD_KEY = path.join(INSTALLER_DIR, 'assets', 'keys',
+  'debian-cd.gpg');
+
+async function fetchBytes(url: string): Promise<Buffer> {
   let res: Response;
   try {
     res = await fetch(url);
@@ -45,8 +50,40 @@ async function fetchSums(folder: string): Promise<Map<string, string>> {
     throw new InstallError(`${url}: ${res.status} ${res.statusText}. ` +
       'Check debian.iso_folder in the settings, or try again later.');
   }
+  return Buffer.from(await res.arrayBuffer());
+}
+
+/**
+ * Debian's SHA256SUMS: file name → hash, once SHA256SUMS.sign shows that
+ * Debian's CD signing key signed it. The checked copy is kept in workdir.
+ */
+async function fetchSums(folder: string, workdir: string)
+  : Promise<Map<string, string>> {
+  if (!fs.existsSync(DEBIAN_CD_KEY)) {
+    throw new InstallError(`Debian's CD signing key is missing ` +
+      `(${DEBIAN_CD_KEY}), so the ISO can't be checked.`);
+  }
+  const url = new URL('SHA256SUMS', folder).href;
+  const [text, sig] = await Promise.all([fetchBytes(url),
+    fetchBytes(url + '.sign')]);
+  fs.mkdirSync(workdir, { recursive: true });
+  const sumsFile = path.join(workdir, 'SHA256SUMS');
+  const sigFile = sumsFile + '.sign';
+  fs.writeFileSync(sumsFile, text);
+  fs.writeFileSync(sigFile, sig);
+  try {
+    await read('gpgv', ['--keyring', DEBIAN_CD_KEY, '--', sigFile,
+      sumsFile]);
+  } catch (e) {
+    const err = e as { stderr?: unknown, message: string };
+    throw new InstallError(`${url} isn't signed by Debian's CD signing ` +
+      `key, so it can't be trusted:\n${String(err.stderr ?? err.message)
+        .trim()}`);
+  }
+  info('SHA256SUMS signature OK (Debian CD signing key)');
+
   const sums = new Map<string, string>();
-  for (const line of (await res.text()).split('\n')) {
+  for (const line of text.toString('utf8').split('\n')) {
     const m = /^([0-9a-f]{64})\s+\*?(\S+)$/.exec(line.trim());
     if (m) {
       sums.set(m[2]!, m[1]!);
@@ -79,6 +116,31 @@ function newer(a: string, b: string): number {
   return 0;
 }
 
+/**
+ * Debian's major version for each release name. The build points apt at
+ * debian.suite, so the ISO must be that release: current-live moves on to
+ * the next one when it comes out.
+ */
+const DEBIAN_MAJOR: Record<string, number> = {
+  bookworm: 12, trixie: 13, forky: 14, duke: 15,
+};
+
+/** 13 for "debian-live-13.2.0-amd64-gnome.iso"; null if there's none. */
+function isoMajor(name: string): number | null {
+  const m = /-(\d+)\.\d+(?:\.\d+)*-/.exec(name);
+  return m ? Number(m[1]) : null;
+}
+
+function wantMajor(c: Config): number {
+  const major = DEBIAN_MAJOR[c.debian.suite];
+  if (major === undefined) {
+    throw new InstallError(`debian.suite is "${c.debian.suite}", which ` +
+      `this installer doesn't know. Known: ` +
+      Object.keys(DEBIAN_MAJOR).join(', ') + '.');
+  }
+  return major;
+}
+
 
 // ========================================================================= //
 //                              GETTING THE ISO                              //
@@ -90,15 +152,24 @@ function newer(a: string, b: string): number {
  */
 async function getIso(c: Config, workdir: string, given?: string)
   : Promise<string> {
-  const sums = await fetchSums(c.debian.iso_folder);
+  const major = wantMajor(c);
+  const sums = await fetchSums(c.debian.iso_folder, workdir);
 
   if (given !== undefined) {
     info(`Checking ${given} against Debian's SHA256SUMS ...`);
     const hash = await hashFile(given);
     // A renamed copy is fine as long as its hash is in the list.
     const known = sums.get(path.basename(given));
-    if (known === hash || (!known && [...sums.values()].includes(hash))) {
+    const listed = known === hash ? path.basename(given) : !known
+      ? [...sums].find(([, h]) => h === hash)?.[0] : undefined;
+    if (listed !== undefined) {
       info('ISO checksum OK');
+      const v = isoMajor(listed);
+      if (v !== major) {
+        throw new InstallError(`${given} is ${listed}, Debian ` +
+          `${v ?? '(unknown version)'}, but debian.suite is ` +
+          `${c.debian.suite} (Debian ${major}).`);
+      }
       return path.resolve(given);
     }
     throw new InstallError(`${given} doesn't match Debian's current ` +
@@ -114,7 +185,15 @@ async function getIso(c: Config, workdir: string, given?: string)
     throw new InstallError(`No ISO named ${c.debian.iso_name} in ` +
       `${c.debian.iso_folder}`);
   }
-  const name = matches[0]![0];
+  const right = matches.filter(([n]) => isoMajor(n) === major);
+  if (right.length === 0) {
+    throw new InstallError(`${c.debian.iso_folder} only has ` +
+      matches.map(([n]) => n).join(', ') + `, not Debian ${major} ` +
+      `(debian.suite ${c.debian.suite}). Point debian.iso_folder at a ` +
+      `Debian ${major} release, for example under ` +
+      'https://cdimage.debian.org/cdimage/archive/.');
+  }
+  const name = right[0]![0];
   const want = sums.get(name)!;
   const file = path.join(workdir, name);
 
