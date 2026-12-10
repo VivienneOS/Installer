@@ -1,5 +1,5 @@
 {
-  "name": "installer",
+  "name": "@VivienneOS/Installer",
   "version": "1.0.0",
   "description": "",
   "license": "MIT",
@@ -7,10 +7,10 @@
   "type": "module",
   "main": "src/run-install.ts",
   "scripts": {
-    "check": "tsc --noEmit",
-    "check-config": "node src/run-install.ts --check-config",
     "dev:commit": "git add -A && git commit -m \"routine commit\"",
-    "dev:compush": "npm run dev:commit && git push"
+    "dev:compush": "npm run dev:commit && git push",
+    "install:check-config": "node src/run-install.ts --check-config",
+    "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
