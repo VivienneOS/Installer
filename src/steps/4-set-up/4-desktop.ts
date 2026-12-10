@@ -16,6 +16,10 @@ import { InstallError, info, shq } from '../../lib/run.ts';
  */
 export async function installFlatpaks(ch: Chroot, c: Config): Promise<void> {
   const f = c.flatpak;
+  if (c.fast_install) {
+    info('Skipping Flatpak and its apps (fast install)');
+    return;
+  }
   if (f.remotes.length === 0) {
     return;
   }

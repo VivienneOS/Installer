@@ -33,6 +33,8 @@ Options:
   --image FILE        build an image file instead of writing a stick
   --workdir DIR       where to build (needs about 25 GB; default ./work)
   --allow-any-disk    allow a target disk that isn't USB or SD
+  --fast              fast install: skip Flatpak and its apps, and remove
+                      LibreOffice and Firefox languages other than English
   --print-config      print the default settings and stop
   --check-config      check the settings, print the boot menu and stop
   -h, --help          show this help
@@ -54,6 +56,7 @@ async function main(): Promise<number> {
         'image': { type: 'string' },
         'workdir': { type: 'string', default: 'work' },
         'allow-any-disk': { type: 'boolean', default: false },
+        'fast': { type: 'boolean', default: false },
         'print-config': { type: 'boolean', default: false },
         'check-config': { type: 'boolean', default: false },
         'help': { type: 'boolean', short: 'h', default: false },
@@ -83,6 +86,9 @@ async function main(): Promise<number> {
       return 1;
     }
     throw e;
+  }
+  if (opt.fast) {
+    config.fast_install = true;
   }
 
   if (opt['check-config']) {
@@ -179,7 +185,11 @@ function printSummary(c: Config): void {
   }
   line('Packages', `+${c.packages.install.length} ` +
     `-${c.packages.remove.length}`);
-  line('Flatpak apps', c.flatpak.apps.join(', ') || 'none');
+  if (c.fast_install) {
+    line('Fast install', 'on: no Flatpak, only English language packs');
+  }
+  line('Flatpak apps', c.fast_install ? 'skipped (fast install)'
+    : c.flatpak.apps.join(', ') || 'none');
   line('Firewall', c.firewall.enabled
     ? `${c.firewall.incoming} in, ${c.firewall.outgoing} out, ` +
       `${c.firewall.allow_in.length} rule(s)` : 'off');

@@ -120,6 +120,9 @@
     "files_addon": true
   },
 
+  "_fast_install": "A quicker build: removes LibreOffice and Firefox language packs other than en-us and en-gb before updating, and skips Flatpak and its apps. The --fast option turns it on too.",
+  "fast_install": false,
+
   "overlay_dir": null,
   "post_install_script": null,
 

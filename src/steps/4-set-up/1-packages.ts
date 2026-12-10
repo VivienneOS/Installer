@@ -26,16 +26,70 @@ export async function setUpApt(ch: Chroot, c: Config): Promise<void> {
   await ch.apt('update');
 }
 
+// Fast install: language packs to keep, and packages it leaves out.
+const FAST_KEEP_LANGUAGES = ['en-us', 'en-gb'];
+const FAST_SKIP = ['flatpak', 'gnome-software-plugin-flatpak'];
+
+// Language pack families: the package name ends in a language code.
+const LANGUAGE_PACKS = /^(libreoffice-l10n|libreoffice-help|firefox-esr-l10n)-(.+)$/;
+
+async function installedPackages(ch: Chroot): Promise<Set<string>> {
+  return new Set((await ch.read(
+    'dpkg-query -W -f \'${Package} ${db:Status-Status}\\n\'')).split('\n')
+    .filter(l => l.endsWith(' installed')).map(l => l.split(' ')[0]));
+}
+
+/**
+ * The packages apt would purge besides `names`, because they depend on them.
+ */
+async function alsoPurged(ch: Chroot, names: string[]): Promise<string[]> {
+  return (await ch.read(`apt-get -s purge ${names.join(' ')}`))
+    .split('\n').filter(l => l.startsWith('Purg '))
+    .map(l => l.split(' ')[1]).filter(r => !names.includes(r));
+}
+
+/**
+ * Purge the LibreOffice and Firefox language packs for languages not in
+ * FAST_KEEP_LANGUAGES, before the upgrade, so it doesn't fetch and unpack
+ * hundreds of MB of updates for them. LibreOffice and Firefox stay: if
+ * anything else would go with the packs, keep them all and say so.
+ */
+async function removeLanguagePacks(ch: Chroot): Promise<void> {
+  const packs = [...await installedPackages(ch)].filter(name => {
+    const m = LANGUAGE_PACKS.exec(name);
+    return m !== null && m[2] !== 'common' &&
+      !FAST_KEEP_LANGUAGES.includes(m[2]);
+  }).sort();
+  if (packs.length === 0) {
+    return;
+  }
+  const extra = (await alsoPurged(ch, packs))
+    .filter(r => !LANGUAGE_PACKS.test(r));
+  if (extra.length > 0) {
+    warn('Keeping all language packs: removing them would also remove ' +
+      extra.join(' '));
+    return;
+  }
+  info(`Removing ${packs.length} language packs (keeping ` +
+    `${FAST_KEEP_LANGUAGES.join(', ')})`);
+  await ch.apt(`purge ${packs.join(' ')}`);
+}
+
 export async function installPackages(ch: Chroot, c: Config)
   : Promise<void> {
   const p = c.packages;
+  const install = c.fast_install
+    ? p.install.filter(x => !FAST_SKIP.includes(x)) : p.install;
+  if (c.fast_install) {
+    await removeLanguagePacks(ch);
+  }
   if (c.debian.upgrade) {
     info('Installing updates ...');
     await ch.apt('full-upgrade');
   }
-  if (p.install.length > 0) {
-    info(`Installing ${p.install.join(' ')}`);
-    await ch.apt(`install ${p.install.join(' ')}`);
+  if (install.length > 0) {
+    info(`Installing ${install.join(' ')}`);
+    await ch.apt(`install ${install.join(' ')}`);
   }
   if (p.no_recommends.length > 0) {
     info(`Installing ${p.no_recommends.join(' ')} (without extras)`);
@@ -43,16 +97,11 @@ export async function installPackages(ch: Chroot, c: Config)
       .join(' ')}`);
   }
   // Only remove what's actually there; apt refuses unknown names.
-  const installed = new Set((await ch.read(
-    'dpkg-query -W -f \'${Package} ${db:Status-Status}\\n\'')).split('\n')
-    .filter(l => l.endsWith(' installed')).map(l => l.split(' ')[0]));
+  const installed = await installedPackages(ch);
   const remove = p.remove.filter(r => installed.has(r));
   if (remove.length > 0) {
     // apt also removes whatever depends on these; say so if it would.
-    const purged = (await ch.read(`apt-get -s purge ${remove.join(' ')}`))
-      .split('\n').filter(l => l.startsWith('Purg '))
-      .map(l => l.split(' ')[1]);
-    const extra = purged.filter(r => !remove.includes(r));
+    const extra = await alsoPurged(ch, remove);
     if (extra.length > 0) {
       warn(`Removing ${remove.join(' ')} also removes ${extra.join(' ')}, ` +
         'which depend on them');
