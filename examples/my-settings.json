@@ -6,7 +6,7 @@
       "gnome-shell-extension-apps-menu", "gnome-shell-extension-prefs",
       "gnome-tweaks", "secrets", "flatpak", "gnome-software-plugin-flatpak",
       "ufw", "ptyxis", "python3-nautilus",
-      "quadrapassel"
+      "gnome-mines"
     ]
   },
   "overlay_dir": "overlay",

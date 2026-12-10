@@ -7,6 +7,22 @@ import { info, InstallError } from '../../lib/run.ts';
 
 const ASSETS = path.join(INSTALLER_DIR, 'assets');
 
+const WALLPAPER = '/usr/share/backgrounds/vivienneos/vivienneos.png';
+const BACKGROUND_XML = `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE wallpapers SYSTEM "gnome-wp-list.dtd">
+<wallpapers>
+  <wallpaper deleted="false">
+    <name>VivienneOS</name>
+    <filename>${WALLPAPER}</filename>
+    <filename-dark>${WALLPAPER}</filename-dark>
+    <options>zoom</options>
+    <shade_type>solid</shade_type>
+    <pcolor>#304051</pcolor>
+    <scolor>#304051</scolor>
+  </wallpaper>
+</wallpapers>
+`;
+
 
 // ========================================================================= //
 //                                 BRANDING                                  //
@@ -22,6 +38,10 @@ export async function applyBranding(ch: Chroot, c: Config): Promise<void> {
 
   if (d.wallpaper !== null) {
     ch.copy(d.wallpaper, 'usr/share/backgrounds/vivienneos/vivienneos.png');
+    // Lists it in Settings > Appearance > Background, so it can be picked
+    // again after choosing another one.
+    ch.write('usr/share/gnome-background-properties/vivienneos.xml',
+      BACKGROUND_XML);
   }
 
   // ** Login screen logo ** //
