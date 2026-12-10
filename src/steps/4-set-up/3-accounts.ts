@@ -1,6 +1,8 @@
+import fs from 'node:fs';
 import path from 'node:path';
 
 import type { Chroot } from '../../lib/chroot.ts';
+import { INSTALLER_DIR } from '../../config.ts';
 import type { Config } from '../../config.ts';
 import { info, shq } from '../../lib/run.ts';
 
@@ -40,7 +42,7 @@ async function liveUserGroups(ch: Chroot): Promise<string[]> {
 
 /**
  * Create each account with Debian Live's usual groups (plus sudo if
- * asked), its password and its picture.
+ * asked), its password, its picture and ~/Docs.
  */
 export async function createAccounts(ch: Chroot, c: Config): Promise<void> {
   const groups = await liveUserGroups(ch);
@@ -51,6 +53,8 @@ export async function createAccounts(ch: Chroot, c: Config): Promise<void> {
   // back the .face.icon link, which then points at nothing: harmless).
   info('Removing the Debian logo as default account picture');
   await ch.sh('rm -f /etc/skel/.face /etc/skel/.face.icon');
+  await addBashrcExtra(ch, 'etc/skel/.bashrc');
+  await addBashrcExtra(ch, 'root/.bashrc');
   for (const a of c.accounts) {
     const g = [...groups, ...(a.sudo ? ['sudo'] : [])].join(',');
     info(`Account ${a.name} (${a.sudo ? 'sudo' : 'no sudo'})`);
@@ -73,12 +77,65 @@ export async function createAccounts(ch: Chroot, c: Config): Promise<void> {
       ch.write(`var/lib/AccountsService/users/${a.name}`,
         `[User]\nIcon=${face}\nSystemAccount=false\n`, 0o600);
     }
+
+    await addDocs(ch, a.name);
   }
   const mustChange = c.accounts.filter(a => a.force_password_change)
     .map(a => a.name);
   if (mustChange.length > 0) {
     await forcePasswordChange(ch, mustChange);
   }
+}
+
+
+// ========================================================================= //
+//                                  BASHRC                                   //
+// ========================================================================= //
+
+const BASHRC_EXTRA = path.join(INSTALLER_DIR, 'assets', 'bash',
+  'bashrc-extra');
+
+/**
+ * Add assets/bash/bashrc-extra to the end of a .bashrc: /etc/skel's, so
+ * every new account (here or in Settings > Users) gets it in ~/.bashrc,
+ * and root's, for `sudo -i` and root shells. It makes a multi-line paste
+ * start on its own line instead of after the prompt.
+ * Skipped if it's already there, so a second run doesn't add it twice.
+ */
+async function addBashrcExtra(ch: Chroot, bashrcPath: string)
+  : Promise<void> {
+  const extra = fs.readFileSync(BASHRC_EXTRA, 'utf8');
+  const bashrc = ch.exists(bashrcPath) ? ch.readFile(bashrcPath) : '';
+  if (bashrc.includes(extra)) {
+    return;
+  }
+  info(`Adding the multi-line paste fix to /${bashrcPath}`);
+  const sep = bashrc === '' ? '' : bashrc.replace(/\n*$/, '\n\n');
+  ch.write(bashrcPath, sep + extra);
+}
+
+
+// ========================================================================= //
+//                                   DOCS                                    //
+// ========================================================================= //
+
+const DOCS = path.join(INSTALLER_DIR, 'assets', 'docs');
+const DESKTOP_LINK = 'Docs (Please read)';
+
+/**
+ * ~/Docs with the guides in assets/docs/, and a link to it on the
+ * desktop, which the desktop icons extension shows as a folder. The link
+ * is relative, so it still works if the home folder moves. GNOME keeps an
+ * existing ~/Desktop as the desktop folder at the first login.
+ */
+async function addDocs(ch: Chroot, name: string): Promise<void> {
+  const home = `/home/${name}`;
+  for (const f of fs.readdirSync(DOCS)) {
+    ch.copy(path.join(DOCS, f), `${home.slice(1)}/Docs/${f}`);
+  }
+  await ch.sh(`mkdir -p ${home}/Desktop && ` +
+    `ln -sfn ../Docs ${shq(`${home}/Desktop/${DESKTOP_LINK}`)} && ` +
+    `chown -R ${name}: ${home}/Docs ${home}/Desktop`);
 }
 
 

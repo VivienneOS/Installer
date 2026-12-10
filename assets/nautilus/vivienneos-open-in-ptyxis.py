@@ -1,4 +1,4 @@
-# VivienneOS: "Open in Ptyxis" and "New Empty File" in the Files right-click menu.
+# VivienneOS: "Open in Terminal" (Ptyxis) and "New Empty File" in the Files right-click menu.
 import os
 import subprocess
 from gi.repository import GObject, Nautilus
@@ -15,7 +15,7 @@ class VivienneOSMenu(GObject.GObject, Nautilus.MenuProvider):
         open(os.path.join(folder, name), 'x').close()
 
     def _ptyxis_item(self, name, path):
-        item = Nautilus.MenuItem(name=name, label='Open in Ptyxis', icon='org.gnome.Ptyxis')
+        item = Nautilus.MenuItem(name=name, label='Open in Terminal', icon='vivienneos-terminal')
         item.connect('activate', self._open, path)
         return item
 

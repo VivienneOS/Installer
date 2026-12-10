@@ -1,6 +1,6 @@
 import type { Chroot } from '../../lib/chroot.ts';
 import type { Config } from '../../config.ts';
-import { info } from '../../lib/run.ts';
+import { info, warn } from '../../lib/run.ts';
 
 
 // ========================================================================= //
@@ -48,6 +48,15 @@ export async function installPackages(ch: Chroot, c: Config)
     .filter(l => l.endsWith(' installed')).map(l => l.split(' ')[0]));
   const remove = p.remove.filter(r => installed.has(r));
   if (remove.length > 0) {
+    // apt also removes whatever depends on these; say so if it would.
+    const purged = (await ch.read(`apt-get -s purge ${remove.join(' ')}`))
+      .split('\n').filter(l => l.startsWith('Purg '))
+      .map(l => l.split(' ')[1]);
+    const extra = purged.filter(r => !remove.includes(r));
+    if (extra.length > 0) {
+      warn(`Removing ${remove.join(' ')} also removes ${extra.join(' ')}, ` +
+        'which depend on them');
+    }
     info(`Removing ${remove.join(' ')}`);
     await ch.apt(`purge ${remove.join(' ')}`);
   }

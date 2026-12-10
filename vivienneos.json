@@ -38,7 +38,9 @@
       "calamares",
       "calamares-settings-debian",
       "unattended-upgrades",
-      "nautilus-extension-gnome-terminal"
+      "nautilus-extension-gnome-terminal",
+      "gnome-terminal",
+      "gnome-terminal-data"
     ]
   },
 
