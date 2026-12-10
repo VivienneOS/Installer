@@ -67,6 +67,7 @@ export interface Config {
     firmware_settings: boolean;
   };
   nvidia_off_service: boolean;
+  fast_install: boolean;
   firewall: {
     enabled: boolean;
     incoming: 'allow' | 'deny' | 'reject';
@@ -323,6 +324,7 @@ function validate(c: Obj, errs: string[]): void {
   // ** boot menu ** //
   validateBootMenu(c, v, errs);
   v.bool(c, 'nvidia_off_service');
+  v.bool(c, 'fast_install');
 
   // ** firewall ** //
   const fw = v.obj(c, 'firewall');
