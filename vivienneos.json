@@ -52,7 +52,8 @@
       "org.videolan.VLC",
       "org.gnome.Quadrapassel",
       "org.gnome.Sudoku",
-      "org.gnome.Chess"
+      "org.gnome.Chess",
+      "org.gnome.Mines"
     ]
   },
 
