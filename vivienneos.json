@@ -48,7 +48,13 @@
     "remotes": [
       { "name": "flathub", "url": "https://dl.flathub.org/repo/flathub.flatpakrepo" }
     ],
-    "apps": ["org.videolan.VLC"]
+    "apps": [
+      "org.videolan.VLC",
+      "org.gnome.Quadrapassel",
+      "org.gnome.Sudoku",
+      "org.gnome.Chess",
+      "org.gnome.Mines"
+    ]
   },
 
   "accounts": [

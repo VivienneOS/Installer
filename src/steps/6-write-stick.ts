@@ -100,6 +100,10 @@ async function attachImage(file: string, size: string)
 
 /**
  * Erase the disk and make the EFI, LIVE and persistence partitions.
+ * The EFI partition is named and labelled VivienneOS, for firmware boot
+ * menus that show a name. Many (Dell's included) show their own
+ * "UEFI: <stick model>, Partition 1" instead, whatever the name.
+ * persistence must keep its name: live-boot looks for it.
  */
 async function partition(dev: string, c: Config,
   progress: { erased: boolean }): Promise<Parts> {
@@ -109,7 +113,7 @@ async function partition(dev: string, c: Config,
   progress.erased = true;
   await run('wipefs', ['-a', dev]);
   const script = 'label: gpt\n' +
-    `size=${mib(p.efi_size)}, type=U, name=EFI\n` +
+    `size=${mib(p.efi_size)}, type=U, name=VivienneOS\n` +
     `size=${mib(p.live_size)}, type=L, name=LIVE\n` +
     (p.persistence_size === null ? 'type=L, name=persistence\n'
       : `size=${mib(p.persistence_size)}, type=L, name=persistence\n`);
@@ -147,7 +151,7 @@ async function fillStick(dev: string, c: Config, ch: Chroot,
   const parts = await partition(dev, c, progress);
 
   info('Formatting');
-  await run('mkfs.vfat', ['-F', '32', '-n', 'EFI', parts.efi]);
+  await run('mkfs.vfat', ['-F', '32', '-n', 'VivienneOS', parts.efi]);
   await inChroot(ch, false, () => ch.sh(`mkfs.ext4 -q -F -L LIVE ` +
     `${parts.live} && mkfs.ext4 -q -F -L persistence ${parts.persistence}`));
   // The desktop may open the newly formatted partitions by itself.

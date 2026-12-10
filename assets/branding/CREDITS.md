@@ -3,7 +3,7 @@
 | File | What it is | Made with |
 |---|---|---|
 | `vivienneos-source-5504x3072.png` | Wallpaper art without the wordmark | Generated with Nano Banana Pro from the VivienneOS mascot artwork (Vivi), with Debian 13's default wallpaper as a style reference. No Debian artwork or logo is copied into it |
-| `vivienneos.png` | Wallpaper, 3840×2160, with the wordmark | `add-logo.py` (crops the source to 16:9, scales it, adds the wordmark) |
+| `vivienneos.png` | Wallpaper, 5440×3060, with the wordmark (spiral "O"). Also listed in Settings > Appearance > Background | Built by `Studio/make-wallpaper.py` from `Studio/untitled-project-image-002.jpg` (the full-resolution art, 5440×3060, generated with Nano Banana Pro): it redraws the "O" as a spiral at full size. Don't use the AI-edited spiral versions (`-005` to `-013`) directly: they're upscaled from about 1360 px wide and look pixelated |
 | `vivi-avatar.png` | `user`'s account picture (blue), 512×512 | Cropped from the source image |
 | `vivi-avatar-admin.png` | `admin`'s account picture (red dress, bow), 512×512 | Edited from `vivi-avatar.png` with Nano Banana Pro. Keep a copy here |
 | `vivienneos-logo.png` | Login screen logo, transparent | Wordmark in cream `#F3E6C8` |
