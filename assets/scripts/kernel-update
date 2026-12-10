@@ -34,6 +34,20 @@ cmp -s "/boot/vmlinuz-$OLD" "$LIVE/vmlinuz" || fail "The stick's kernel isn't th
 [ "$(installed_kernels | wc -l)" -eq 1 ] || fail "More than one kernel is installed. Run routine-update first; it removes old kernels."
 check_initrd "$LIVE/initrd.img.good" "$OLD" > /dev/null || fail "Backup boot image $LIVE/initrd.img.good is missing or failed its checks for $OLD. Fix this first."
 
+# The stick's LIVE partition is mounted read-only at boot; this script makes it
+# writable only to change boot files. Make it read-only again however the script
+# exits, so pulling out the stick afterwards can't damage it.
+MEDIUM=/run/live/medium
+MEDIUM_WAS_RO=""
+findmnt -no OPTIONS "$MEDIUM" 2>/dev/null | tr , '\n' | grep -qx ro && MEDIUM_WAS_RO=1
+restore_medium_ro() {
+    [ -n "$MEDIUM_WAS_RO" ] || return 0
+    findmnt -no OPTIONS "$MEDIUM" | tr , '\n' | grep -qx rw || return 0
+    sync
+    mount -o remount,ro "$MEDIUM" 2>/dev/null \
+        || echo "⚠️  Couldn't make $MEDIUM read-only again; it stays writable until you reboot."
+}
+
 echo "Running kernel: $OLD"
 echo "If the new kernel doesn't work, restoring your full backup is the way back."
 read -rp "Have you made a fresh full backup of the stick? Type YES to continue: " a
@@ -55,6 +69,7 @@ on_exit() {
     local rc=$?
     apt-mark hold linux-image-amd64 > /dev/null 2>&1 || true
     [ -n "$INHIBIT_PID" ] && kill "$INHIBIT_PID" 2>/dev/null
+    restore_medium_ro
     if [ "$rc" -ne 0 ] && [ -z "$REPORTED" ]; then
         echo -e "\n❌ kernel-update stopped unexpectedly (code $rc). The kernel update is incomplete."
         echo "   DON'T REBOOT until you've checked that $LIVE/vmlinuz and initrd.img are a matching, working pair."
@@ -111,7 +126,13 @@ if ! cmp -s "/boot/vmlinuz-$NEW" "$LIVE/vmlinuz" || ! cmp -s "$B" "$LIVE/initrd.
     rollback "Swapping in the new kernel failed."
 fi
 # Stage the new backup boot image first, so an interrupted copy can't leave a broken one.
-cp "$LIVE/initrd.img" "$LIVE/initrd.img.good.new" && sync && mv "$LIVE/initrd.img.good.new" "$LIVE/initrd.img.good" && sync
+# A failure here doesn't touch the boot files, which are in place and checked:
+# finish the holds, then report it.
+BACKUP_FAILED=""
+if ! { cp "$LIVE/initrd.img" "$LIVE/initrd.img.good.new" && sync && mv "$LIVE/initrd.img.good.new" "$LIVE/initrd.img.good" && sync; }; then
+    rm -f "$LIVE/initrd.img.good.new"
+    BACKUP_FAILED=1
+fi
 rm -f "$LIVE"/vmlinuz[0-9]* "$LIVE"/initrd[0-9]*.img
 
 # --- Holds: keep the new kernel, let routine-update remove the old one ---
@@ -119,6 +140,10 @@ echo -e "\n📌 4/4: Updating kernel holds..."
 apt-mark hold linux-image-amd64 "linux-image-$NEW" > /dev/null
 apt-mark unhold "linux-image-$OLD" > /dev/null
 apt-mark showhold
+
+if [ -n "$BACKUP_FAILED" ] || ! cmp -s "$LIVE/initrd.img" "$LIVE/initrd.img.good"; then
+    fail "The stick boots $NEW and its boot files passed their checks, but saving the backup boot image $LIVE/initrd.img.good FAILED (is LIVE full?). routine-update will refuse to run until it's fixed. Free some space on LIVE, then run: sudo mount -o remount,rw $MEDIUM && sudo cp $LIVE/initrd.img $LIVE/initrd.img.good && sync"
+fi
 
 echo -e "\n✅ The stick now boots $NEW."
 echo "Next:"

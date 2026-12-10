@@ -10,9 +10,7 @@
 | `previews/` | Mockups used to choose the logo position | |
 | `old/` | Earlier, rejected wallpaper attempts, some built from Debian's `desktop-base` artwork. Not used | |
 
-- **Vivi** is the VivienneOS mascot: a faceless cartoon girl, loosely based on a real child. Keep her faceless.
 - **Wordmark font:** Inter Display (SemiBold for "Vivienne", Light for "OS"), by Rasmus Andersson, under the SIL Open Font License 1.1, which allows using it in images and logos.
-- **Generated images:** before publishing VivienneOS, check the image generator's terms for commercial use and redistribution of its output.
 - **Rebuild the wallpaper:** `python3 add-logo.py vivienneos-source-5504x3072.png` (needs Pillow and the Inter fonts).
 
 ## Terminal icon
