@@ -12,7 +12,7 @@ favorite-apps=['firefox-esr.desktop', 'org.gnome.Nautilus.desktop', 'org.gnome.T
 custom-keybindings=['/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/vivienneos-terminal/']
 
 [org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/vivienneos-terminal]
-name='Terminal (Ptyxis)'
+name='Terminal'
 command='ptyxis --new-window'
 binding='<Control><Alt>t'
 

@@ -3,7 +3,7 @@ import path from 'node:path';
 import type { Chroot } from '../../lib/chroot.ts';
 import { INSTALLER_DIR } from '../../config.ts';
 import type { Config } from '../../config.ts';
-import { InstallError } from '../../lib/run.ts';
+import { info, InstallError } from '../../lib/run.ts';
 
 const ASSETS = path.join(INSTALLER_DIR, 'assets');
 
@@ -45,6 +45,7 @@ export async function applyBranding(ch: Chroot, c: Config): Promise<void> {
     }
     await ch.sh('update-alternatives --set x-terminal-emulator ' +
       '/usr/bin/ptyxis');
+    await showAsTerminal(ch);
   }
 
   // ** Files right-click menu ** //
@@ -57,5 +58,47 @@ export async function applyBranding(ch: Chroot, c: Config): Promise<void> {
     }
     ch.copy(path.join(ASSETS, 'nautilus', 'vivienneos-open-in-ptyxis.py'),
       'usr/share/nautilus-python/extensions/vivienneos-open-in-ptyxis.py');
+  }
+}
+
+/**
+ * Ptyxis shows in the dock and app grid as "Terminal", with the classic
+ * terminal icon. The launcher keeps its desktop ID (org.gnome.Ptyxis), so
+ * the pinned apps, Ctrl+Alt+T and the default-terminal lists still match.
+ * Ptyxis's own About window is left alone.
+ */
+async function showAsTerminal(ch: Chroot): Promise<void> {
+  info('Getting the terminal icon ...');
+  // From Debian's gnome-terminal package, which isn't installed: only its
+  // icons and copyright file are kept, under a VivienneOS name.
+  await ch.sh(`
+    rm -rf /tmp/term && mkdir -p /tmp/term/x && cd /tmp/term
+    apt-get download gnome-terminal gnome-terminal-data
+    for f in *.deb; do dpkg-deb -x "$f" x; done
+    get() {   # get NAME DEST [optional]
+      f=$(find x -name "$1" | head -1)
+      if [ -z "$f" ]; then
+        [ -n "$3" ] && return 0
+        echo "$1 not found in gnome-terminal"; exit 1
+      fi
+      mkdir -p "$(dirname "$2")" && cp "$f" "$2" && chmod 644 "$2"
+    }
+    icons=/usr/share/icons/hicolor
+    get org.gnome.Terminal.svg $icons/scalable/apps/vivienneos-terminal.svg
+    get org.gnome.Terminal-symbolic.svg \\
+      $icons/symbolic/apps/vivienneos-terminal-symbolic.svg optional
+    get copyright /usr/share/doc/vivienneos-terminal-icon/copyright
+    cd / && rm -rf /tmp/term
+    if command -v gtk-update-icon-cache >/dev/null; then
+      gtk-update-icon-cache -q -f $icons
+    fi
+  `);
+  ch.copy(path.join(ASSETS, 'terminal', 'vivienneos-terminal-launcher'),
+    'usr/local/sbin/vivienneos-terminal-launcher', 0o755);
+  ch.copy(path.join(ASSETS, 'terminal', '99vivienneos-terminal'),
+    'etc/apt/apt.conf.d/99vivienneos-terminal');
+  await ch.sh('/usr/local/sbin/vivienneos-terminal-launcher');
+  if (!ch.exists('usr/local/share/applications/org.gnome.Ptyxis.desktop')) {
+    throw new InstallError('Couldn\'t make the "Terminal" launcher');
   }
 }

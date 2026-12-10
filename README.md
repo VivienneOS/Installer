@@ -146,9 +146,12 @@ Each build starts again from Debian's ISO, so changes go in these files, not on 
 | Firewall | `firewall` in `vivienneos.json` |
 | Stick partition sizes | `partitions` in `vivienneos.json` |
 | GNOME defaults: extensions, accent colour, window buttons, pinned apps, keyboard layouts, Ctrl+Alt+T, Ptyxis profile | `assets/dconf/00-vivienneos` and `assets/dconf/10-vivienneos-look` |
+| How Ptyxis shows as "Terminal" (name, icon) | `assets/terminal/vivienneos-terminal-launcher` |
 | Login screen logo | `assets/branding/vivienneos-logo.png` |
 | Wallpaper, account pictures | `assets/branding/` (keep the file names, or change the paths in `vivienneos.json`) |
 | Update scripts on the stick | `assets/scripts/` (`routine-update`, `kernel-update`, `check-boot-image`) |
+| Lines added to the end of each new account's `~/.bashrc` and root's (multi-line paste fix) | `assets/bash/bashrc-extra` |
+| Guides in each account's `~/Docs` folder (linked on the desktop as "Docs (Please read)") | `assets/docs/` (every file there is copied) |
 | Any other file in the system | A folder set as `overlay_dir`: its contents are copied over the system's `/` |
 | Anything you'd type on the stick | A script set as `post_install_script`: it runs as root inside the new system, after everything else |
 | How the installer works | `src/` (below) |
@@ -201,7 +204,7 @@ The rules:
 | `boot_menu` | `timeout` in seconds, `default` (an entry's `id`), `gfxmode`, `common_options` (added to every entry), `private_options` (added to every read-only entry), `entries`, and `firmware_settings` (a "Firmware settings" item under Advanced options) |
 | `nvidia_off_service` | A service that powers down an NVIDIA card when the boot entry blocks `nouveau`, as "Discrete GPU off" does |
 | `firewall` | `enabled`, `incoming` and `outgoing` (`allow`, `deny` or `reject`), and `allow_in` rules (`proto`, `to`, `port`, `comment`). Needs `ufw` in `packages.install` |
-| `desktop` | `dconf_defaults` (GNOME default files), `wallpaper` and `login_logo` (PNGs, or `null`), `terminal` (`ptyxis` or `null`), and `files_addon` ("Open in Ptyxis" and "New Empty File" in the Files right-click menu; needs Ptyxis and `python3-nautilus`) |
+| `desktop` | `dconf_defaults` (GNOME default files), `wallpaper` and `login_logo` (PNGs, or `null`), `terminal` (`ptyxis` or `null`; `ptyxis` makes it the default terminal and shows it as "Terminal" with the classic terminal icon), and `files_addon` ("Open in Terminal" and "New Empty File" in the Files right-click menu; needs Ptyxis and `python3-nautilus`) |
 | `overlay_dir` | A folder copied over the system's `/`. Its files become root-owned |
 | `post_install_script` | A script run as root inside the new system after everything else, with internet. Don't install or remove kernels in it |
 | `partitions` | `efi_size`, `live_size`, `persistence_size` (`null` uses the rest of the stick) and `image_size` for `--image`, written like `"512M"` or `"16G"` |
@@ -257,6 +260,7 @@ System and safety:
 - The ufw firewall is on. It blocks incoming connections, except mDNS, so printers and casting devices are still found.
 - The kernel is held. `routine-update` installs updates (Flatpak apps included) and checks the boot image afterwards, `kernel-update` moves to a new kernel, and a backup boot image is kept on the stick.
 - GNOME Software's automatic updates are off, since `routine-update` does that job.
+- Each account has a `Docs` folder, linked on the desktop as "Docs (Please read)". Its `Maintenance.md` explains when to run `routine-update` and `kernel-update`.
 - The computer is named `vivienne` instead of `debian`. The time zone is America/Los_Angeles, and the hardware clock is set to local time for dual booting with Windows.
 
 Boot menu:
@@ -274,10 +278,10 @@ Desktop and apps:
 
 - Desktop icons (Desktop Icons NG), an Applications menu at the top left, and the Extensions app.
 - Secrets (password manager), GNOME Tweaks, and Flatpak with Flathub in GNOME Software. VLC comes installed from Flathub.
-- Ptyxis is the default terminal instead of GNOME Terminal, which stays installed. It opens with Ctrl+Alt+T, with a "Vivienne" profile (Campbell colours, dark style).
-- In Files, right-clicking adds "Open in Ptyxis" and "New Empty File", and GNOME Terminal's "Open in Terminal" is gone.
+- Ptyxis replaces GNOME Terminal, which is removed. It shows in the dock and app grid as "Terminal" with the classic terminal icon (its About window still says Ptyxis), opens with Ctrl+Alt+T, and has a "Vivienne" profile (Campbell colours, dark style).
+- In Files, right-clicking adds "Open in Terminal" (Ptyxis) and "New Empty File".
 - The keyboard layouts are English (US) first, then Japanese (Anthy).
-- The pinned apps are Firefox, Files, Text Editor, Ptyxis, VLC, Secrets and Software.
+- The pinned apps are Firefox, Files, Text Editor, Terminal, VLC, Secrets and Software.
 
 Look:
 
